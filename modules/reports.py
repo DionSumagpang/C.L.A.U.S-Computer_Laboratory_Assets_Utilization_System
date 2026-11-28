@@ -156,7 +156,7 @@ def build_summary_paragraph(room_counts, now):
         return "No equipment records are available for the selected rooms."
 
     working, defective = totals["Working"], totals["Defective"]
-    maintenance = totals["Needs Maintenance"]
+    flagged = totals["Needs Maintenance"]
     rate = percent(working, total)
     condition = ("good condition" if rate >= 80 else
                  "fair condition" if rate >= 60 else
@@ -168,7 +168,7 @@ def build_summary_paragraph(room_counts, now):
              f"{word} ({', '.join(room_counts)}) with {pc_text(total)} in total.")
     overall = (f"Overall, working: {working} ({rate}%), "
                f"defective: {defective} ({percent(defective, total)}%), "
-               f"needs maintenance: {maintenance} ({percent(maintenance, total)}%), "
+               f"needs maintenance: {flagged} ({percent(flagged, total)}%), "
                f"which puts the equipment in {condition}.")
 
     rates = {room: percent(c["Working"], total_of(c))
@@ -182,21 +182,21 @@ def build_summary_paragraph(room_counts, now):
                    f"{best} has the highest working rate at {rates[best]}%, "
                    f"while {worst} has the lowest at {rates[worst]}%.")
 
-    not_usable = defective + maintenance
+    not_usable = defective + flagged
     worst_room = max(room_counts, key=lambda r: room_counts[r]["Defective"])
     if not_usable == 0:
         action = "Every PC is working, so only routine inspections are needed."
-    elif defective > 0 and maintenance > 0:
+    elif defective > 0 and flagged > 0:
         action = (f"{pc_text(not_usable)} ({percent(not_usable, total)}%) in total "
                   f"are not fully usable, so repairs should be prioritized for the "
                   f"{defective} defective units, starting with {worst_room}, "
-                  f"followed by scheduled maintenance for the {maintenance} "
+                  f"followed by scheduled maintenance for the {flagged} "
                   f"flagged units.")
     elif defective > 0:
         action = (f"Defective: {pc_text(defective)}. These need repair or "
                   f"replacement, starting with {worst_room}.")
     else:
-        action = (f"Flagged for maintenance: {pc_text(maintenance)}. These should "
+        action = (f"Flagged for maintenance: {pc_text(flagged)}. These should "
                   f"be serviced soon before they become defective.")
 
     return " ".join(s for s in (intro, overall, compare, action) if s)

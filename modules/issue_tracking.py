@@ -715,11 +715,11 @@ def show_export_tab(user):
     st.markdown("**Export**")
     stamp, details = f"{now:%Y%m%d_%H%M}", "Filters: " + filter_text
     show_pdf_excel_pair(
-        ("⬇️ Download Issue Tracking PDF",
+        ("⬇️ Download PDF",
          lambda: build_issue_pdf(records, user["full_name"], filter_text, now),
          f"CLAUS_issues_{stamp}.pdf",
          (user["username"], "EXPORT_ISSUE_PDF", details)),
-        ("⬇️ Download Issue Tracking Excel",
+        ("⬇️ Download Excel",
          lambda: build_issue_excel(records, filter_text),
          f"CLAUS_issues_{stamp}.xlsx",
          (user["username"], "EXPORT_ISSUE_EXCEL", details)))

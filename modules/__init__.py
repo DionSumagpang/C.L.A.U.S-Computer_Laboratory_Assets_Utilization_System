@@ -17,7 +17,7 @@ STATUS_COLORS = {"Working": "#2e9e5b", "Defective": "#d64545", "Needs Maintenanc
 ISSUE_STATUSES = ["Pending", "In Progress", "Completed"]
 ISSUE_STATUS_COLORS = {"Pending": "#e8a317", "In Progress": "#1b8fc9", "Completed": "#2e9e5b"}
 ISSUE_TYPES = ["Hardware Repair", "Software Issue", "Preventive Maintenance",
-                     "Component Upgrade", "Network / Connectivity", "Other"]
+               "Component Upgrade", "Network / Connectivity", "Other"]
 
 # Sample PCs created per room on first run. Room names must match ROOMS; PC codes
 # use the LAST word of the room name (e.g. "Com LAB 3" -> L3-PC01). Each PC gets
