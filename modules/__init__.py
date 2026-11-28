@@ -14,9 +14,9 @@ ROOMS = ["CPE LAB 1", "CPE LAB 2", "Com LAB 3"]
 STATUSES = ["Working", "Defective", "Needs Maintenance"]
 STATUS_COLORS = {"Working": "#2e9e5b", "Defective": "#d64545", "Needs Maintenance": "#e8a317"}
 
-MAINTENANCE_STATUSES = ["Pending", "In Progress", "Completed"]
-MAINTENANCE_STATUS_COLORS = {"Pending": "#e8a317", "In Progress": "#1b8fc9", "Completed": "#2e9e5b"}
-MAINTENANCE_TYPES = ["Hardware Repair", "Software Issue", "Preventive Maintenance",
+ISSUE_STATUSES = ["Pending", "In Progress", "Completed"]
+ISSUE_STATUS_COLORS = {"Pending": "#e8a317", "In Progress": "#1b8fc9", "Completed": "#2e9e5b"}
+ISSUE_TYPES = ["Hardware Repair", "Software Issue", "Preventive Maintenance",
                      "Component Upgrade", "Network / Connectivity", "Other"]
 
 # Sample PCs created per room on first run. Room names must match ROOMS; PC codes

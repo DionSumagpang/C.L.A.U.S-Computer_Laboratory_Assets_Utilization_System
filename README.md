@@ -41,7 +41,7 @@ Demo password for all accounts: `Claus@2026`
 - Plain functions only (no classes); each function does one job.
 - Each docstring lists its **Steps**, which map directly to pseudocode and flowchart blocks.
 - Login errors use built-in exceptions: `ValueError` (empty field), `LookupError` (unknown user), `PermissionError` (wrong password).
-- Every login, edit, add, remove, maintenance action, and export is written to the audit log. Actions are stored as short codes (e.g. `EDIT_PC`) and shown in plain words ("Edited PC") on the Audit Logs page.
+- Every login, edit, add, remove, issue action, and export is written to the audit log. Actions are stored as short codes (e.g. `EDIT_PC`) and shown in plain words ("Edited PC") on the Audit Logs page.
 
 ## Speed notes
 
@@ -67,9 +67,9 @@ Demo password for all accounts: `Claus@2026`
   (`count_by`) instead of asking the database again.
 - The sample data is inserted in one database transaction.
 - Three database indexes (`idx_audit_action`, `idx_audit_username`,
-  `idx_maintenance_pc`) are created by `init_db` (`IF NOT EXISTS`, existing rows
+  `idx_issue_pc`) are created by `init_db` (`IF NOT EXISTS`, existing rows
   and columns are untouched). They keep the Audit Logs filter lists and the
-  per-PC maintenance lookups fast as the tables grow.
+  per-PC issue lookups fast as the tables grow.
 - Trade-off: Streamlit forgets the filter/search boxes of a section that is not
   drawn, so they reset when you switch to another section (they already reset
   when you switch pages in the sidebar).
@@ -99,5 +99,5 @@ the audit log as `EXPORT_ISSUE_PDF` or `EXPORT_ISSUE_EXCEL`.
 
 - `admins` (username, full_name, role, password_hash)
 - `equipment` (pc_code, room, cpu, ram_gb, storage, gpu, os, monitor, status, last_updated)
-- `maintenance` (equipment_id, pc_code, room, maintenance_date, maintenance_type, reported_problem, action_taken, status, created_by, created_at, updated_at)
+- `issues` (equipment_id, pc_code, room, issue_date, issue_type, reported_problem, action_taken, status, created_by, created_at, updated_at)
 - `audit_logs` (timestamp, username, action, room, target, details)

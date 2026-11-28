@@ -6,9 +6,9 @@ Plain functions only (no classes); data is passed around as dictionaries and lis
   Admins      : get_admin
   Equipment   : get_equipment_by_room, next_pc_code, add_equipment, update_equipment,
                 delete_equipment, get_all_equipment, get_equipment_by_id
-  Maintenance : add_maintenance, get_all_maintenance, get_maintenance_by_equipment,
-                check_maintenance_duplicate, update_maintenance, delete_maintenance,
-                get_maintenance_status_counts
+  Issues      : add_issue, get_all_issues, get_issues_by_equipment,
+                check_issue_duplicate, update_issue, delete_issue,
+                get_issue_status_counts
   Audit log   : add_audit_log, get_audit_logs, get_audit_values
 """
 import os
@@ -19,7 +19,7 @@ from datetime import datetime
 
 import bcrypt
 
-from modules import MAINTENANCE_STATUSES, ROOM_SIZES, STATUSES
+from modules import ISSUE_STATUSES, ROOM_SIZES, STATUSES
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "claus.db")
 
@@ -71,13 +71,13 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     room TEXT,
     target TEXT,
     details TEXT);
-CREATE TABLE IF NOT EXISTS maintenance (
+CREATE TABLE IF NOT EXISTS issues (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     equipment_id INTEGER NOT NULL,
     pc_code TEXT NOT NULL,
     room TEXT NOT NULL,
-    maintenance_date TEXT NOT NULL,
-    maintenance_type TEXT NOT NULL,
+    issue_date TEXT NOT NULL,
+    issue_type TEXT NOT NULL,
     reported_problem TEXT NOT NULL,
     action_taken TEXT,
     status TEXT NOT NULL,
@@ -85,18 +85,18 @@ CREATE TABLE IF NOT EXISTS maintenance (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (equipment_id) REFERENCES equipment(id));
--- Indexes only speed up reads (audit filter lists, per-PC maintenance lookups).
+-- Indexes only speed up reads (audit filter lists, per-PC issue lookups).
 CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_logs(action);
 CREATE INDEX IF NOT EXISTS idx_audit_username ON audit_logs(username);
-CREATE INDEX IF NOT EXISTS idx_maintenance_pc
-    ON maintenance(equipment_id, maintenance_date, maintenance_type);
+CREATE INDEX IF NOT EXISTS idx_issue_pc
+    ON issues(equipment_id, issue_date, issue_type);
 """
 EQUIPMENT_INSERT = """INSERT INTO equipment
     (pc_code, room, cpu, ram_gb, storage, gpu, os, monitor, status, last_updated)
     VALUES (?,?,?,?,?,?,?,?,?,?)"""
 EQUIPMENT_UPDATE = ("UPDATE equipment SET " + ", ".join(f"{f} = ?" for f in PC_FIELDS)
                     + ", last_updated = ? WHERE id = ?")
-MAINTENANCE_ORDER = " ORDER BY maintenance_date DESC, id DESC"
+ISSUE_ORDER = " ORDER BY issue_date DESC, id DESC"
 
 
 # -- LOW-LEVEL HELPERS
@@ -265,100 +265,100 @@ def get_equipment_by_id(pc_id):
 
 
 def delete_equipment(pc_id):
-    """Remove one PC and all its maintenance records from the database.
+    """Remove one PC and all its issue records from the database.
 
-    Both deletes are saved together, so no orphan maintenance logs remain.
+    Both deletes are saved together, so no orphan issue logs remain.
     """
     with closing(get_connection()) as connection, connection:  # commits
-        connection.execute("DELETE FROM maintenance WHERE equipment_id = ?",
+        connection.execute("DELETE FROM issues WHERE equipment_id = ?",
                            (pc_id,))
         connection.execute("DELETE FROM equipment WHERE id = ?", (pc_id,))
 
 
-# -- MAINTENANCE TABLE
-def add_maintenance(values):
-    """Insert a new maintenance record and return its new database ID.
+# -- ISSUES TABLE
+def add_issue(values):
+    """Insert a new issue record and return its new database ID.
 
     `values` is a dictionary with: equipment_id, pc_code, room,
-    maintenance_date, maintenance_type, reported_problem, action_taken,
+    issue_date, issue_type, reported_problem, action_taken,
     status, created_by.
     """
     now = now_text()
     return run_command(
-        """INSERT INTO maintenance
-           (equipment_id, pc_code, room, maintenance_date, maintenance_type,
+        """INSERT INTO issues
+           (equipment_id, pc_code, room, issue_date, issue_type,
             reported_problem, action_taken, status, created_by, created_at,
             updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (values["equipment_id"], values["pc_code"], values["room"],
-         values["maintenance_date"], values["maintenance_type"],
+         values["issue_date"], values["issue_type"],
          values["reported_problem"], values.get("action_taken", ""),
          values["status"], values["created_by"], now, now))
 
 
-def get_all_maintenance(status_filter="All", type_filter="All",
+def get_all_issues(status_filter="All", type_filter="All",
                         room_filter="All", search=""):
-    """Return maintenance records that match the filters, newest date first.
+    """Return issue records that match the filters, newest date first.
 
     Steps:
       1. Add a condition for every filter that is not "All" / empty
          (the search looks in pc_code, reported_problem, action_taken and
          created_by).
-      2. Query the database, ordered by maintenance_date DESC, id DESC.
+      2. Query the database, ordered by issue_date DESC, id DESC.
     """
     search = search.strip()
     sql, params = where_sql([
         status_filter != "All" and ("status = ?", [status_filter]),
-        type_filter != "All" and ("maintenance_type = ?", [type_filter]),
+        type_filter != "All" and ("issue_type = ?", [type_filter]),
         room_filter != "All" and ("room = ?", [room_filter]),
         search != "" and (
             "(pc_code LIKE ? OR reported_problem LIKE ? OR "
             "action_taken LIKE ? OR created_by LIKE ?)", [f"%{search}%"] * 4),
     ])
-    return run_query("SELECT * FROM maintenance" + sql + MAINTENANCE_ORDER,
+    return run_query("SELECT * FROM issues" + sql + ISSUE_ORDER,
                      params)
 
 
-def get_maintenance_by_equipment(equipment_id):
-    """Return all maintenance records for one computer, sorted newest first."""
-    return run_query("SELECT * FROM maintenance WHERE equipment_id = ?"
-                     + MAINTENANCE_ORDER, (equipment_id,))
+def get_issues_by_equipment(equipment_id):
+    """Return all issue records for one computer, sorted newest first."""
+    return run_query("SELECT * FROM issues WHERE equipment_id = ?"
+                     + ISSUE_ORDER, (equipment_id,))
 
 
-def check_maintenance_duplicate(equipment_id, maintenance_date,
-                                maintenance_type):
+def check_issue_duplicate(equipment_id, issue_date,
+                                issue_type):
     """Return True if an identical record exists for this PC, date, and type."""
-    return run_one("SELECT 1 AS found FROM maintenance WHERE equipment_id = ? "
-                   "AND maintenance_date = ? AND maintenance_type = ?",
-                   (equipment_id, maintenance_date, maintenance_type)) is not None
+    return run_one("SELECT 1 AS found FROM issues WHERE equipment_id = ? "
+                   "AND issue_date = ? AND issue_type = ?",
+                   (equipment_id, issue_date, issue_type)) is not None
 
 
-def update_maintenance(record_id, values):
-    """Overwrite the details of one maintenance record with new values."""
+def update_issue(record_id, values):
+    """Overwrite the details of one issue record with new values."""
     run_command(
-        """UPDATE maintenance
-           SET maintenance_date = ?, maintenance_type = ?,
+        """UPDATE issues
+           SET issue_date = ?, issue_type = ?,
                reported_problem = ?, action_taken = ?,
                status = ?, updated_at = ?
            WHERE id = ?""",
-        (values["maintenance_date"], values["maintenance_type"],
+        (values["issue_date"], values["issue_type"],
          values["reported_problem"], values.get("action_taken", ""),
          values["status"], now_text(), record_id))
 
 
-def delete_maintenance(record_id):
-    """Remove one maintenance record from the database by its ID."""
-    run_command("DELETE FROM maintenance WHERE id = ?", (record_id,))
+def delete_issue(record_id):
+    """Remove one issue record from the database by its ID."""
+    run_command("DELETE FROM issues WHERE id = ?", (record_id,))
 
 
-def get_maintenance_status_counts():
-    """Return how many maintenance records are in each status.
+def get_issue_status_counts():
+    """Return how many issue records are in each status.
 
     Returns: {'Pending': x, 'In Progress': y, 'Completed': z}
     """
     totals = {row["status"]: row["total"] for row in run_query(
-        "SELECT status, COUNT(*) AS total FROM maintenance GROUP BY status")}
-    return {status: totals.get(status, 0) for status in MAINTENANCE_STATUSES}
+        "SELECT status, COUNT(*) AS total FROM issues GROUP BY status")}
+    return {status: totals.get(status, 0) for status in ISSUE_STATUSES}
 
 
 # -- AUDIT LOG TABLE

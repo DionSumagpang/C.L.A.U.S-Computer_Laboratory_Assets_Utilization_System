@@ -24,7 +24,7 @@ Rules:
     The choice is ignored when the record is saved as Completed.
 
 Record = dictionary with: id, equipment_id, pc_code, room,
-maintenance_date, maintenance_type, reported_problem, action_taken, status,
+issue_date, issue_type, reported_problem, action_taken, status,
 created_by, created_at, updated_at.
 """
 import io
@@ -43,24 +43,24 @@ from reportlab.lib.units import inch
 from reportlab.platypus import Image, Paragraph, Spacer, Table, TableStyle
 
 from assets.database import database as db
-from modules import (MAINTENANCE_STATUS_COLORS, MAINTENANCE_STATUSES, MAINTENANCE_TYPES,
+from modules import (ISSUE_STATUS_COLORS, ISSUE_STATUSES, ISSUE_TYPES,
                      ROOMS, count_by, pick_section, status_styled, toast_and_rerun)
 from modules.reports import (HEADER_STYLE, cached, excel_bytes, figure_png, pdf_bytes,
                              pdf_top, show_pdf_excel_pair)
 
 # Table columns (dictionary key = database column, value = heading)
-MAINTENANCE_LABELS = {
-    "id": "Log ID", "pc_code": "PC Code", "room": "Room", "maintenance_date": "Date",
-    "maintenance_type": "Issue Type", "reported_problem": "Reported Problem(s)",
+ISSUE_LABELS = {
+    "id": "Log ID", "pc_code": "PC Code", "room": "Room", "issue_date": "Date",
+    "issue_type": "Issue Type", "reported_problem": "Reported Problem(s)",
     "action_taken": "Action Taken", "status": "Status", "created_by": "Logged By"}
-EXPORT_LABELS = dict(MAINTENANCE_LABELS, updated_at="Last Updated")
+EXPORT_LABELS = dict(ISSUE_LABELS, updated_at="Last Updated")
 HISTORY_LABELS = {
-    "id": "Log ID", "maintenance_date": "Date", "maintenance_type": "Issue Type",
+    "id": "Log ID", "issue_date": "Date", "issue_type": "Issue Type",
     "reported_problem": "Problem", "action_taken": "Action Taken",
     "status": "Status", "created_by": "Logged By"}
 STATUS_BADGES = {"Pending": "🟡 Pending", "In Progress": "🔵 In Progress",
                  "Completed": "🟢 Completed"}
-UNRESOLVED = MAINTENANCE_STATUSES[:2]  # Pending, In Progress
+UNRESOLVED = ISSUE_STATUSES[:2]  # Pending, In Progress
 KEEP_STATUS = "Keep current status"
 PC_STATUS_CHOICES = [KEEP_STATUS, "Needs Maintenance", "Defective"]  # radio options
 NOTE_TAG = re.compile(r"^(\[[^\]]*\]|[•*-])\s*")  # leading bullet, old '[stamp | ...]' or '[label]'
@@ -72,7 +72,7 @@ SECTIONS = ["📋 All Records", "➕ Add Record",
 # -- 1. HELPER FUNCTIONS
 def status_table(df):
     """Style the 'Status' column of a table with the status colors."""
-    return status_styled(df, MAINTENANCE_STATUS_COLORS)
+    return status_styled(df, ISSUE_STATUS_COLORS)
 
 
 def issue_frame(records, labels, short=True):
@@ -99,9 +99,9 @@ def filter_controls(prefix):
     Returns (status_filter, type_filter, room_filter, search_query).
     """
     f1, f2, f3, f4 = st.columns([1.2, 1.5, 1.2, 2])
-    return (f1.selectbox("Filter Status", ["All"] + MAINTENANCE_STATUSES,
+    return (f1.selectbox("Filter Status", ["All"] + ISSUE_STATUSES,
                          key=prefix + "_stat_filter"),
-            f2.selectbox("Filter Issue Type", ["All"] + MAINTENANCE_TYPES,
+            f2.selectbox("Filter Issue Type", ["All"] + ISSUE_TYPES,
                          key=prefix + "_type_filter"),
             f3.selectbox("Filter Room", ["All"] + ROOMS, key=prefix + "_room_filter"),
             f4.text_input("🔍 Search", placeholder="PC code, problem, technician...",
@@ -148,14 +148,14 @@ def pick_pc(all_pcs, rooms, room_label, pc_label, key, option_text):
 
 def pc_history(pc):
     """Records of exactly this PC (matched by ID, then room and code checked)."""
-    return [r for r in db.get_maintenance_by_equipment(pc["id"])
+    return [r for r in db.get_issues_by_equipment(pc["id"])
             if r["room"] == pc["room"] and r["pc_code"] == pc["pc_code"]]
 
 
 def show_status_metrics(counts, total, total_label, done_label):
     """Four metric cards: total, Pending, In Progress, completed."""
     labels = [total_label, "🟡 Pending", "🔵 In Progress", done_label]
-    values = [total, *(counts[s] for s in MAINTENANCE_STATUSES)]
+    values = [total, *(counts[s] for s in ISSUE_STATUSES)]
     for column, label, value in zip(st.columns(4), labels, values):
         column.metric(label, value)
 
@@ -183,8 +183,8 @@ def show_trail(logs):
 def describe_changes(old, new):
     """Short text of what changed between the old record and the new values."""
     parts = [f"{label}: {old[field]} -> {new[field]}"
-             for field, label in (("status", "Status"), ("maintenance_type", "Type"),
-                                  ("maintenance_date", "Date")) if old[field] != new[field]]
+             for field, label in (("status", "Status"), ("issue_type", "Type"),
+                                  ("issue_date", "Date")) if old[field] != new[field]]
     parts += [f"{label} edited" for field, label in
               (("reported_problem", "Problem"), ("action_taken", "Action"))
               if (old[field] or "") != (new[field] or "")]
@@ -225,16 +225,16 @@ def is_duplicate_report(history, entry):
     """True when every submitted problem line is already recorded for that date/type."""
     wanted = {line.casefold() for line in problem_lines(entry["reported_problem"])}
     return bool(wanted) and any(
-        r["maintenance_date"] == entry["maintenance_date"]
-        and r["maintenance_type"] == entry["maintenance_type"]
+        r["issue_date"] == entry["issue_date"]
+        and r["issue_type"] == entry["issue_type"]
         and wanted.issubset({line.casefold() for line in problem_lines(r["reported_problem"])})
         for r in history)
 
 
-def open_record_of_type(history, maintenance_type):
+def open_record_of_type(history, issue_type):
     """Newest unresolved record of this issue type (None when there is none)."""
     return next((r for r in history if r["status"] in UNRESOLVED
-                 and r["maintenance_type"] == maintenance_type), None)
+                 and r["issue_type"] == issue_type), None)
 
 
 def apply_pc_status(pc, entry, record_status):
@@ -257,11 +257,11 @@ def apply_pc_status(pc, entry, record_status):
 def save_record(pc, entry, username):
     """Create a new record for `pc`, write the audit log and notify the user."""
     try:
-        record_id = db.add_maintenance(
+        record_id = db.add_issue(
             dict(entry, pc_code=pc["pc_code"], room=pc["room"], created_by=username))
         pc_change = apply_pc_status(pc, entry, entry["status"])
         db.add_audit_log(username, "ADD_ISSUE", pc["room"], pc["pc_code"],
-                         f"Record #{record_id} | Type: {entry['maintenance_type']} | "
+                         f"Record #{record_id} | Type: {entry['issue_type']} | "
                          f"Status: {entry['status']} | Problem: {entry['reported_problem'][:60]}"
                          + pc_change)
         clear_pending_report()
@@ -284,24 +284,24 @@ def merged_values(target, entry):
     backwards.
     """
     reported = entry["status"] if entry["status"] != "Completed" else "In Progress"
-    return {"maintenance_date": target["maintenance_date"],
-            "maintenance_type": target["maintenance_type"],
+    return {"issue_date": target["issue_date"],
+            "issue_type": target["issue_type"],
             "reported_problem": add_notes(target["reported_problem"], entry["reported_problem"]),
             "action_taken": add_notes(target["action_taken"], entry["action_taken"]),
-            "status": max(target["status"], reported, key=MAINTENANCE_STATUSES.index)}
+            "status": max(target["status"], reported, key=ISSUE_STATUSES.index)}
 
 
 def add_to_record(pc, entry, target, new, changes, username):
     """After the user confirmed: save `new` into the open record, log it, tell the user."""
     try:
-        db.update_maintenance(target["id"], new)
+        db.update_issue(target["id"], new)
         pc_change = apply_pc_status(pc, entry, new["status"])
         db.add_audit_log(username, "EDIT_ISSUE", pc["room"], pc["pc_code"],
                          f"Record #{target['id']} updated | New report added | {changes} | "
                          f"Problem: {entry['reported_problem'][:60]}" + pc_change)
         clear_pending_report()
         toast_and_rerun("issue_table_version",
-                        f"Added to the existing {target['maintenance_type']} record "
+                        f"Added to the existing {target['issue_type']} record "
                         f"#{target['id']} of {pc['pc_code']}")
     except Exception as error:
         st.error("Failed to update record: " + str(error))
@@ -323,9 +323,9 @@ def handle_submission(pc, entry, username):
     if is_duplicate_report(history, entry):
         clear_pending_report()
         st.error(f"⚠️ Accidental duplicate prevented: this same report for {pc['pc_code']} "
-                 f"on {entry['maintenance_date']} is already recorded.")
+                 f"on {entry['issue_date']} is already recorded.")
         return
-    target = open_record_of_type(history, entry["maintenance_type"])
+    target = open_record_of_type(history, entry["issue_type"])
     if target is None:
         save_record(pc, entry, username)
         return
@@ -333,10 +333,10 @@ def handle_submission(pc, entry, username):
     if not (changes := describe_changes(target, new)):
         clear_pending_report()
         st.warning(f"⚠️ This problem is already in record #{target['id']} of {pc['pc_code']} "
-                   f"({target['maintenance_type']}). Nothing was added.")
+                   f"({target['issue_type']}). Nothing was added.")
         return
 
-    st.warning(f"⚠️ {pc['pc_code']} already has an open **{entry['maintenance_type']}** "
+    st.warning(f"⚠️ {pc['pc_code']} already has an open **{entry['issue_type']}** "
                f"record (#{target['id']}). A PC keeps one open record per issue type, so "
                f"your report can only be added to it as another problem.")
     st.markdown("**Existing record:**")
@@ -383,12 +383,12 @@ def show_add_record_form(username):
     # Field keys include the PC and the save counter, so text typed for one PC (or left
     # over from the last saved report) never shows up in the form of another PC.
     k = f"{pc['id']}_{st.session_state.get('issue_table_version', 0)}"
-    with st.form("form_add_maintenance_" + k):
+    with st.form("form_add_issue_" + k):
         col_date, col_type, col_status = st.columns(3)
         record_date = col_date.date_input("Date *", value=date.today(), key="add_date_" + k)
-        record_type = col_type.selectbox("Issue / Maintenance Type *", MAINTENANCE_TYPES,
+        record_type = col_type.selectbox("Issue / Maintenance Type *", ISSUE_TYPES,
                                       key="add_type_" + k)
-        status = col_status.selectbox("Status *", MAINTENANCE_STATUSES, key="add_status_" + k,
+        status = col_status.selectbox("Status *", ISSUE_STATUSES, key="add_status_" + k,
                                       help="A record saved as Completed is locked (delete-only).")
         reported_problem = st.text_area(
             "Reported Problem(s) / Issue Description *",
@@ -410,8 +410,8 @@ def show_add_record_form(username):
             st.error("Validation error: " + error_msg)
         else:  # keep the report in session state so it survives the confirmation step
             st.session_state["issue_entry"] = {
-                "equipment_id": pc["id"], "maintenance_date": record_date.strftime("%Y-%m-%d"),
-                "maintenance_type": record_type, "reported_problem": reported_problem.strip(),
+                "equipment_id": pc["id"], "issue_date": record_date.strftime("%Y-%m-%d"),
+                "issue_type": record_type, "reported_problem": reported_problem.strip(),
                 "action_taken": action_taken.strip(), "status": status,
                 "update_pc_status": None if new_pc_status == KEEP_STATUS else new_pc_status}
     entry = st.session_state.get("issue_entry")
@@ -434,8 +434,8 @@ def build_issue_summary(records, filter_text, now):
     """
     if not records:
         return "No records match the selected filters."
-    by_status = count_by(records, "status", MAINTENANCE_STATUSES)
-    by_type = count_by(records, "maintenance_type", MAINTENANCE_TYPES)
+    by_status = count_by(records, "status", ISSUE_STATUSES)
+    by_type = count_by(records, "issue_type", ISSUE_TYPES)
     top_type = max(by_type, key=by_type.get)
     pcs = len({record["pc_code"] + record["room"] for record in records})
     return (f"As of {now:%B %d, %Y}, this report covers {len(records)} "
@@ -452,7 +452,7 @@ def issue_png(by_status, by_type, for_pdf=False):
     figure = Figure(figsize=(9, 3.8))
     status_axis, type_axis = figure.subplots(1, 2, gridspec_kw={"width_ratios": [1, 1.5]})
     bars = status_axis.bar(list(by_status), list(by_status.values()),
-                           color=[MAINTENANCE_STATUS_COLORS[s] for s in by_status])
+                           color=[ISSUE_STATUS_COLORS[s] for s in by_status])
     status_axis.bar_label(bars, padding=2, fontsize=9)
     status_axis.set_title("Records by Status", fontweight="bold")
     status_axis.margins(y=0.15)
@@ -471,8 +471,8 @@ def issue_png(by_status, by_type, for_pdf=False):
 
 def record_chart(records, for_pdf=False):
     """Chart PNG for these records, built from their status and type counts."""
-    return issue_png(count_by(records, "status", MAINTENANCE_STATUSES),
-                           count_by(records, "maintenance_type", MAINTENANCE_TYPES), for_pdf)
+    return issue_png(count_by(records, "status", ISSUE_STATUSES),
+                           count_by(records, "issue_type", ISSUE_TYPES), for_pdf)
 
 
 @cached
@@ -494,9 +494,9 @@ def build_issue_pdf(records, admin_name, filter_text, now):
     small.fontSize, small.leading = 8, 10
     wrap = lambda text: Paragraph(escape(text).replace("\n", "<br/>"), small)
 
-    data = [list(MAINTENANCE_LABELS.values())] + [[
-        str(r["id"]), escape(r["pc_code"]), escape(r["room"]), r["maintenance_date"],
-        wrap(r["maintenance_type"]), wrap(r["reported_problem"] or ""),
+    data = [list(ISSUE_LABELS.values())] + [[
+        str(r["id"]), escape(r["pc_code"]), escape(r["room"]), r["issue_date"],
+        wrap(r["issue_type"]), wrap(r["reported_problem"] or ""),
         wrap(r["action_taken"] or "-"), r["status"], escape(r["created_by"] or "")]
         for r in records]
     widths = [0.5, 0.8, 0.8, 0.8, 1.0, 2.5, 2.2, 0.7, 0.7]
@@ -527,9 +527,9 @@ def build_issue_excel(records, filter_text):
     summary_rows = (
         [{"Category": "Total Records", "Count": len(records)}]
         + [{"Category": f"Status: {k}", "Count": v}
-           for k, v in count_by(records, "status", MAINTENANCE_STATUSES).items()]
+           for k, v in count_by(records, "status", ISSUE_STATUSES).items()]
         + [{"Category": f"Type: {k}", "Count": v}
-           for k, v in count_by(records, "maintenance_type", MAINTENANCE_TYPES).items()])
+           for k, v in count_by(records, "issue_type", ISSUE_TYPES).items()])
     return excel_bytes(
         {"Summary": pd.DataFrame(summary_rows),
          "Records": issue_frame(records, EXPORT_LABELS, short=False)},
@@ -548,7 +548,7 @@ def show_edit_record_form(record, username):
          has another open record of the chosen type.
       4. Update the database, write the audit log (what changed), reload.
     """
-    history = db.get_maintenance_by_equipment(record["equipment_id"])
+    history = db.get_issues_by_equipment(record["equipment_id"])
     record = next((r for r in history if r["id"] == record["id"]), None)
     if record is None:
         st.warning("This record no longer exists.")
@@ -561,18 +561,18 @@ def show_edit_record_form(record, username):
         return
     st.markdown(f"#### ✏️ Edit Record `#{rid}` ({record['pc_code']})")
     try:  # stored date text -> date
-        current_date = datetime.strptime(record["maintenance_date"], "%Y-%m-%d").date()
+        current_date = datetime.strptime(record["issue_date"], "%Y-%m-%d").date()
     except Exception:
         current_date = date.today()
 
-    with st.form("form_edit_maintenance_" + rid):
+    with st.form("form_edit_issue_" + rid):
         col1, col2, col3 = st.columns(3)
         new_date = col1.date_input("Date", value=current_date,
                                    key="edit_date_" + rid)
-        new_type = col2.selectbox("Issue / Type", MAINTENANCE_TYPES, key="edit_type_" + rid,
-                                  index=index_of(MAINTENANCE_TYPES, record["maintenance_type"]))
-        new_status = col3.selectbox("Status", MAINTENANCE_STATUSES, key="edit_status_" + rid,
-                                    index=index_of(MAINTENANCE_STATUSES, record["status"]),
+        new_type = col2.selectbox("Issue / Type", ISSUE_TYPES, key="edit_type_" + rid,
+                                  index=index_of(ISSUE_TYPES, record["issue_type"]))
+        new_status = col3.selectbox("Status", ISSUE_STATUSES, key="edit_status_" + rid,
+                                    index=index_of(ISSUE_STATUSES, record["status"]),
                                     help="Once saved as Completed, the record is locked "
                                          "and can only be deleted.")
         new_problem = st.text_area("Reported Problem", value=record["reported_problem"],
@@ -585,7 +585,7 @@ def show_edit_record_form(record, username):
     if error_msg := validation_error(record["equipment_id"], new_problem):
         st.error("Validation error: " + error_msg)
         return
-    new = {"maintenance_date": new_date.strftime("%Y-%m-%d"), "maintenance_type": new_type,
+    new = {"issue_date": new_date.strftime("%Y-%m-%d"), "issue_type": new_type,
            "reported_problem": new_problem.strip(), "action_taken": new_action.strip(),
            "status": new_status}
     if not (changes := describe_changes(record, new)):
@@ -598,7 +598,7 @@ def show_edit_record_form(record, username):
         return
 
     try:
-        db.update_maintenance(record["id"], new)
+        db.update_issue(record["id"], new)
         db.add_audit_log(username, "EDIT_ISSUE", record["room"], record["pc_code"],
                          f"Record #{rid} updated | {changes}")
         toast_and_rerun("issue_table_version", f"Record #{rid} updated.")
@@ -615,15 +615,15 @@ def show_delete_record_section(record, username):
     rid = str(record["id"])
     st.markdown(f"#### 🗑️ Delete Record `#{rid}`")
     st.warning(f"Are you sure you want to delete this record for "
-               f"**{record['pc_code']}** ({record['maintenance_date']})? "
+               f"**{record['pc_code']}** ({record['issue_date']})? "
                f"This action cannot be undone."
                + (" The Completed count will go down by one." if record["status"] == "Completed" else ""))
     if st.columns([1, 3])[0].button("Yes, permanently delete", type="primary",
                                     key="del_maint_" + rid):
         try:
-            db.delete_maintenance(record["id"])
+            db.delete_issue(record["id"])
             db.add_audit_log(username, "DELETE_ISSUE", record["room"], record["pc_code"],
-                             f"Deleted maintenance record #{rid} ({record['maintenance_type']})")
+                             f"Deleted issue record #{rid} ({record['issue_type']})")
             toast_and_rerun("issue_table_version", f"Record #{rid} deleted.", "🗑️")
         except Exception as error:
             st.error("Error deleting record: " + str(error))
@@ -634,7 +634,7 @@ def show_record_details(record):
     show_facts([("Log ID", f"#{record['id']}"), ("PC Code", f"`{record['pc_code']}`"),
                 ("Room", record["room"]),
                 ("Status", STATUS_BADGES.get(record["status"], record["status"])),
-                ("Date", record["maintenance_date"]), ("Type", record["maintenance_type"]),
+                ("Date", record["issue_date"]), ("Type", record["issue_type"]),
                 ("Logged By", record["created_by"]), ("Last Updated", record["updated_at"])])
     st.markdown(f"**Reported Problem(s) ({len(problem_lines(record['reported_problem']))}):**")
     st.info(bullet_list(record["reported_problem"]))
@@ -657,16 +657,16 @@ def show_all_records(username):
     """
     st.markdown("### 📋 All Records")
     filters = filter_controls("v")
-    records = db.get_all_maintenance(*filters)
+    records = db.get_all_issues(*filters)
     st.caption(f"{len(records)} records found.")
     if not records:
         st.info("No records match your filters.")
         return
 
     event = st.dataframe(
-        status_table(issue_frame(records, MAINTENANCE_LABELS)),
+        status_table(issue_frame(records, ISSUE_LABELS)),
         hide_index=True, width="stretch", height=320, selection_mode="single-row",
-        on_select="rerun", key=f"maintenance_main_table_{st.session_state.get('issue_table_version', 0)}_{'|'.join(filters)}")
+        on_select="rerun", key=f"issue_main_table_{st.session_state.get('issue_table_version', 0)}_{'|'.join(filters)}")
     selected = event.selection.rows
     if selected and selected[0] < len(records):
         record = records[selected[0]]
@@ -694,7 +694,7 @@ def show_export_tab(user):
     st.caption("Choose what to include, then download the report as PDF or Excel.")
 
     status_filter, type_filter, room_filter, search_query = filter_controls("x")
-    records = db.get_all_maintenance(status_filter, type_filter, room_filter, search_query)
+    records = db.get_all_issues(status_filter, type_filter, room_filter, search_query)
     st.caption(f"{len(records)} records will be exported.")
     if not records:
         st.info("No records match your filters.")
@@ -703,7 +703,7 @@ def show_export_tab(user):
     filter_text = (f"Status={status_filter}, Type={type_filter}, Room={room_filter}"
                    + (f", Search='{search_query}'" if search_query else ""))
     now = datetime.now().replace(second=0, microsecond=0)
-    counts = count_by(records, "status", MAINTENANCE_STATUSES)
+    counts = count_by(records, "status", ISSUE_STATUSES)
     show_status_metrics(counts, len(records), "Records to Export", "🟢 Completed")
     st.image(record_chart(records), width="stretch")
     st.markdown("**Summary**")
@@ -751,7 +751,7 @@ def show_computer_history():
     st.markdown(f"#### PC Profile: `{pc['pc_code']}` ({pc['room']})")
     show_facts([("Current PC Status", pc["status"]), ("CPU", pc["cpu"]),
                 ("RAM", f"{pc['ram_gb']} GB"), ("Storage", pc["storage"])])
-    show_status_metrics(count_by(history, "status", MAINTENANCE_STATUSES), len(history),
+    show_status_metrics(count_by(history, "status", ISSUE_STATUSES), len(history),
                         "Total Issues Logged", "🟢 Resolved / Completed")
 
     st.divider()
@@ -766,7 +766,7 @@ def show_computer_history():
     trail = record_trail(pc["pc_code"])
     for event in history:
         badge = STATUS_BADGES.get(event["status"], event["status"])
-        with st.expander(f"{event['maintenance_date']} — {event['maintenance_type']} ({badge})"):
+        with st.expander(f"{event['issue_date']} — {event['issue_type']} ({badge})"):
             st.markdown(f"**Reported Problem(s) ({len(problem_lines(event['reported_problem']))}):**\n\n"
                 + bullet_list(event["reported_problem"]))
             st.markdown("**Action Taken:**\n\n" + (bullet_list(event["action_taken"])
@@ -805,7 +805,7 @@ def render(user):
     """
     st.title("🔧 Issue Tracking")
     st.caption("Monitor laboratory PC issues, maintenance, and repair history.")
-    counts = db.get_maintenance_status_counts()
+    counts = db.get_issue_status_counts()
     show_status_metrics(counts, sum(counts.values()), "Total Records", "🟢 Completed")
     st.divider()
     show_sections(user)
