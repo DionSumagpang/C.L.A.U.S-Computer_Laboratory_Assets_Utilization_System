@@ -16,13 +16,13 @@ LOG_LABELS = {"timestamp": "Date & Time", "username": "User", "action": "Action"
 ACTION_LABELS = {
     "LOGIN": "Logged in", "LOGIN_FAILED": "Failed login", "LOGOUT": "Logged out",
     "SYSTEM": "System setup", "ADD_PC": "Added PC", "EDIT_PC": "Edited PC",
-    "REMOVE_PC": "Removed PC", "ADD_MAINTENANCE": "Added record",
-    "EDIT_MAINTENANCE": "Edited record",
-    "DELETE_MAINTENANCE": "Deleted record",
+    "REMOVE_PC": "Removed PC", "ADD_ISSUE": "Added record",
+    "EDIT_ISSUE": "Edited record",
+    "DELETE_ISSUE": "Deleted record",
     "EXPORT_PDF": "Exported equipment report (PDF)",
     "EXPORT_EXCEL": "Exported equipment records (Excel)",
-    "EXPORT_MAINTENANCE_PDF": "Exported issue tracking report (PDF)",
-    "EXPORT_MAINTENANCE_EXCEL": "Exported issue tracking report (Excel)",
+    "EXPORT_ISSUE_PDF": "Exported issue tracking report (PDF)",
+    "EXPORT_ISSUE_EXCEL": "Exported issue tracking report (Excel)",
 }
 
 

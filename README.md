@@ -93,7 +93,7 @@ the sample data.
 The Issue Tracking page has an **Export Report** tab. Pick the filters (status,
 issue type, room, search), check the preview, then download a PDF (landscape
 Letter) or an Excel file (Summary + Records sheets). Each download is written to
-the audit log as `EXPORT_MAINTENANCE_PDF` or `EXPORT_MAINTENANCE_EXCEL`.
+the audit log as `EXPORT_ISSUE_PDF` or `EXPORT_ISSUE_EXCEL`.
 
 ## Database tables
 

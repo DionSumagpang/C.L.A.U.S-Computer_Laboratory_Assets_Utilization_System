@@ -16,7 +16,7 @@ Rules:
     of a type that is already open is added to that record as one more problem line
     (no new record, no stamps); the same problem is never added twice. A Completed
     report cannot close an open record (it becomes In Progress); use Edit to complete.
-  - Every edit is written to the audit log (EDIT_MAINTENANCE) and shown as the
+  - Every edit is written to the audit log (EDIT_ISSUE) and shown as the
     record's "Edit history", so who changed what and when is not repeated in the text.
   - A Completed record is locked (cannot be edited) but can still be deleted.
   - When adding a record, a radio chooses what happens to the PC's status in the
@@ -165,7 +165,7 @@ def record_trail(pc_code):
     Returns {record id: [audit rows, newest first]}.
     """
     trail = {}
-    for log in db.get_audit_logs("EDIT_MAINTENANCE", "All", pc_code):
+    for log in db.get_audit_logs("EDIT_ISSUE", "All", pc_code):
         found = TRAIL_ID.search(log["details"] or "")
         if found:
             trail.setdefault(int(found.group(1)), []).append(log)
@@ -260,7 +260,7 @@ def save_record(pc, entry, username):
         record_id = db.add_maintenance(
             dict(entry, pc_code=pc["pc_code"], room=pc["room"], created_by=username))
         pc_change = apply_pc_status(pc, entry, entry["status"])
-        db.add_audit_log(username, "ADD_MAINTENANCE", pc["room"], pc["pc_code"],
+        db.add_audit_log(username, "ADD_ISSUE", pc["room"], pc["pc_code"],
                          f"Record #{record_id} | Type: {entry['maintenance_type']} | "
                          f"Status: {entry['status']} | Problem: {entry['reported_problem'][:60]}"
                          + pc_change)
@@ -296,7 +296,7 @@ def add_to_record(pc, entry, target, new, changes, username):
     try:
         db.update_maintenance(target["id"], new)
         pc_change = apply_pc_status(pc, entry, new["status"])
-        db.add_audit_log(username, "EDIT_MAINTENANCE", pc["room"], pc["pc_code"],
+        db.add_audit_log(username, "EDIT_ISSUE", pc["room"], pc["pc_code"],
                          f"Record #{target['id']} updated | New report added | {changes} | "
                          f"Problem: {entry['reported_problem'][:60]}" + pc_change)
         clear_pending_report()
@@ -599,7 +599,7 @@ def show_edit_record_form(record, username):
 
     try:
         db.update_maintenance(record["id"], new)
-        db.add_audit_log(username, "EDIT_MAINTENANCE", record["room"], record["pc_code"],
+        db.add_audit_log(username, "EDIT_ISSUE", record["room"], record["pc_code"],
                          f"Record #{rid} updated | {changes}")
         toast_and_rerun("issue_table_version", f"Record #{rid} updated.")
     except Exception as error:
@@ -622,7 +622,7 @@ def show_delete_record_section(record, username):
                                     key="del_maint_" + rid):
         try:
             db.delete_maintenance(record["id"])
-            db.add_audit_log(username, "DELETE_MAINTENANCE", record["room"], record["pc_code"],
+            db.add_audit_log(username, "DELETE_ISSUE", record["room"], record["pc_code"],
                              f"Deleted maintenance record #{rid} ({record['maintenance_type']})")
             toast_and_rerun("issue_table_version", f"Record #{rid} deleted.", "🗑️")
         except Exception as error:
@@ -718,11 +718,11 @@ def show_export_tab(user):
         ("⬇️ Download Issue Tracking PDF",
          lambda: build_issue_pdf(records, user["full_name"], filter_text, now),
          f"CLAUS_issues_{stamp}.pdf",
-         (user["username"], "EXPORT_MAINTENANCE_PDF", details)),
+         (user["username"], "EXPORT_ISSUE_PDF", details)),
         ("⬇️ Download Issue Tracking Excel",
          lambda: build_issue_excel(records, filter_text),
          f"CLAUS_issues_{stamp}.xlsx",
-         (user["username"], "EXPORT_MAINTENANCE_EXCEL", details)))
+         (user["username"], "EXPORT_ISSUE_EXCEL", details)))
 
 
 # -- 6. SECTION: HISTORY PER COMPUTER
