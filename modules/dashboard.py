@@ -4,10 +4,10 @@ import streamlit as st
 
 from assets.database import database as db
 from modules import get_logo_path, subtitle_html
-from modules import equipment, maintenance, reports
+from modules import equipment, issue_tracking, reports
 from modules.authentication import logout
 
-MENU = ["🖥️ Equipment Monitoring", "🔧 Maintenance", "📊 Equipment Summary", "📜 Audit Logs"]
+MENU = ["🖥️ Equipment Monitoring", "🔧 Issue Tracking", "📊 Equipment Summary", "📜 Audit Logs"]
 LOG_LABELS = {"timestamp": "Date & Time", "username": "User", "action": "Action",
               "room": "Room", "target": "PC / Target", "details": "Details"}
 
@@ -16,13 +16,13 @@ LOG_LABELS = {"timestamp": "Date & Time", "username": "User", "action": "Action"
 ACTION_LABELS = {
     "LOGIN": "Logged in", "LOGIN_FAILED": "Failed login", "LOGOUT": "Logged out",
     "SYSTEM": "System setup", "ADD_PC": "Added PC", "EDIT_PC": "Edited PC",
-    "REMOVE_PC": "Removed PC", "ADD_MAINTENANCE": "Added maintenance record",
-    "EDIT_MAINTENANCE": "Edited maintenance record",
-    "DELETE_MAINTENANCE": "Deleted maintenance record",
+    "REMOVE_PC": "Removed PC", "ADD_MAINTENANCE": "Added record",
+    "EDIT_MAINTENANCE": "Edited record",
+    "DELETE_MAINTENANCE": "Deleted record",
     "EXPORT_PDF": "Exported equipment report (PDF)",
     "EXPORT_EXCEL": "Exported equipment records (Excel)",
-    "EXPORT_MAINTENANCE_PDF": "Exported maintenance report (PDF)",
-    "EXPORT_MAINTENANCE_EXCEL": "Exported maintenance report (Excel)",
+    "EXPORT_MAINTENANCE_PDF": "Exported issue tracking report (PDF)",
+    "EXPORT_MAINTENANCE_EXCEL": "Exported issue tracking report (Excel)",
 }
 
 
@@ -85,7 +85,7 @@ def render():
         st.title("CpE Laboratory Equipment Monitoring")
         equipment.render()
     elif page == MENU[1]:
-        maintenance.render(user)
+        issue_tracking.render(user)
     elif page == MENU[2]:
         reports.render(user)
     else:

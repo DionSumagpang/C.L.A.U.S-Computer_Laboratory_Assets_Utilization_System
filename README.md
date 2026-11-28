@@ -21,7 +21,7 @@ Demo password for all accounts: `Claus@2026`
 ## Program flow
 
 `main.py` -> `init_db()` -> logged in? **no:** login page / **yes:** dashboard
-(Equipment Monitoring, Maintenance Tracking, Equipment Summary, Audit Logs).
+(Equipment Monitoring, Issue Tracking, Equipment Summary, Audit Logs).
 
 ## Files and functions
 
@@ -32,7 +32,7 @@ Demo password for all accounts: `Claus@2026`
 | `modules/authentication.py` | Login / logout | `check_login`, `login_page`, `logout` |
 | `modules/dashboard.py` | Sidebar menu, page switch, audit log page (fragment) | `render`, `render_audit_logs`, `action_label` |
 | `modules/equipment.py` | Room picker + room page: view, search, edit, remove, add PCs | `render`, `render_room`, `filter_rows`, `show_edit_and_remove`, `show_add_form` |
-| `modules/maintenance.py` | Maintenance tracking, issue logs, history & PDF/Excel export | `pick_pc`, `show_facts`, `show_add_maintenance_form`, `show_all_maintenance_records`, `show_edit_record_form`, `show_delete_record_section`, `show_computer_maintenance_history`, `show_export_tab`, `build_maintenance_pdf`, `build_maintenance_excel`, `show_sections`, `render` |
+| `modules/issue_tracking.py` | Issue tracking: records, history & PDF/Excel export | `pick_pc`, `show_facts`, `show_add_maintenance_form`, `show_all_maintenance_records`, `show_edit_record_form`, `show_delete_record_section`, `show_computer_maintenance_history`, `show_export_tab`, `build_maintenance_pdf`, `build_maintenance_excel`, `show_sections`, `render` |
 | `modules/reports.py` | Charts, summary text, PDF and Excel export (charts/exports are cached) | `pie_png`, `bar_png`, `warm_charts`, `build_summary_paragraph`, `build_pdf`, `build_excel`, `pdf_bytes`, `excel_bytes`, `show_pdf_excel_pair`, `render` (fragment) |
 | `assets/database/database.py` | All SQLite code | `run_query`, `run_one`, `run_command`, `where_sql`, `init_db`, `get_*`, `add_*`, `update_*`, `delete_*` |
 
@@ -46,10 +46,10 @@ Demo password for all accounts: `Claus@2026`
 ## Speed notes
 
 - **Only the section you are looking at is run.** Room tabs (Equipment) and the
-  four Maintenance sections use `pick_section` (a tab-style row of choices)
+  four Issue Tracking sections use `pick_section` (a tab-style row of choices)
   instead of `st.tabs`. `st.tabs` runs the code of *every* tab on every click;
   `pick_section` runs just the chosen one.
-- **Clicks rerun only their own page.** The Equipment, Maintenance sections,
+- **Clicks rerun only their own page.** The Equipment, Issue Tracking sections,
   Reports and Audit Logs pages are `st.fragment`s, so picking a table row,
   switching a room/section or (de)selecting rooms in Reports no longer redraws
   the sidebar and the rest of the app. After a save, edit or delete the whole
@@ -88,9 +88,9 @@ and sizes are set in `modules/__init__.py` (`ROOMS`, `ROOM_SIZES`). After
 changing them, delete `assets/database/claus.db` and restart the app to rebuild
 the sample data.
 
-## Maintenance report export
+## Issue tracking report export
 
-The Maintenance page has an **Export Report** tab. Pick the filters (status,
+The Issue Tracking page has an **Export Report** tab. Pick the filters (status,
 issue type, room, search), check the preview, then download a PDF (landscape
 Letter) or an Excel file (Summary + Records sheets). Each download is written to
 the audit log as `EXPORT_MAINTENANCE_PDF` or `EXPORT_MAINTENANCE_EXCEL`.
