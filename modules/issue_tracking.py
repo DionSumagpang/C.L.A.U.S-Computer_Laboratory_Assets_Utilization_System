@@ -75,7 +75,7 @@ def status_table(df):
     return status_styled(df, MAINTENANCE_STATUS_COLORS)
 
 
-def maintenance_frame(records, labels, short=True):
+def issue_frame(records, labels, short=True):
     """Turn records into a table with readable column names.
 
     With `short`, a record with more than one problem shows only '3 problems' in the
@@ -254,7 +254,7 @@ def apply_pc_status(pc, entry, record_status):
 
 
 # -- 2. SECTION: ADD RECORD
-def save_maintenance(pc, entry, username):
+def save_record(pc, entry, username):
     """Create a new record for `pc`, write the audit log and notify the user."""
     try:
         record_id = db.add_maintenance(
@@ -265,7 +265,7 @@ def save_maintenance(pc, entry, username):
                          f"Status: {entry['status']} | Problem: {entry['reported_problem'][:60]}"
                          + pc_change)
         clear_pending_report()
-        toast_and_rerun("maint_table_version",
+        toast_and_rerun("issue_table_version",
                         f"Record #{record_id} created for {pc['pc_code']}")
     except Exception as error:
         st.error("Failed to save record: " + str(error))
@@ -273,7 +273,7 @@ def save_maintenance(pc, entry, username):
 
 def clear_pending_report():
     """Forget the submitted report."""
-    st.session_state.pop("maint_entry", None)
+    st.session_state.pop("issue_entry", None)
 
 
 def merged_values(target, entry):
@@ -300,7 +300,7 @@ def add_to_record(pc, entry, target, new, changes, username):
                          f"Record #{target['id']} updated | New report added | {changes} | "
                          f"Problem: {entry['reported_problem'][:60]}" + pc_change)
         clear_pending_report()
-        toast_and_rerun("maint_table_version",
+        toast_and_rerun("issue_table_version",
                         f"Added to the existing {target['maintenance_type']} record "
                         f"#{target['id']} of {pc['pc_code']}")
     except Exception as error:
@@ -327,7 +327,7 @@ def handle_submission(pc, entry, username):
         return
     target = open_record_of_type(history, entry["maintenance_type"])
     if target is None:
-        save_maintenance(pc, entry, username)
+        save_record(pc, entry, username)
         return
     new = merged_values(target, entry)
     if not (changes := describe_changes(target, new)):
@@ -347,12 +347,12 @@ def handle_submission(pc, entry, username):
     if col_add.button(f"➕ Add to existing record #{target['id']}", type="primary",
                       width="stretch"):
         add_to_record(pc, entry, target, new, changes, username)
-    if col_cancel.button("Cancel", width="stretch", key="maint_cancel_add"):
+    if col_cancel.button("Cancel", width="stretch", key="issue_cancel_add"):
         clear_pending_report()
         st.rerun()
 
 
-def show_add_maintenance_form(username):
+def show_add_record_form(username):
     """Form to add a new record (any issue, maintenance or repair) for one computer.
 
     Steps:
@@ -382,11 +382,11 @@ def show_add_maintenance_form(username):
 
     # Field keys include the PC and the save counter, so text typed for one PC (or left
     # over from the last saved report) never shows up in the form of another PC.
-    k = f"{pc['id']}_{st.session_state.get('maint_table_version', 0)}"
+    k = f"{pc['id']}_{st.session_state.get('issue_table_version', 0)}"
     with st.form("form_add_maintenance_" + k):
         col_date, col_type, col_status = st.columns(3)
-        maint_date = col_date.date_input("Date *", value=date.today(), key="add_date_" + k)
-        maint_type = col_type.selectbox("Issue / Maintenance Type *", MAINTENANCE_TYPES,
+        record_date = col_date.date_input("Date *", value=date.today(), key="add_date_" + k)
+        record_type = col_type.selectbox("Issue / Maintenance Type *", MAINTENANCE_TYPES,
                                       key="add_type_" + k)
         status = col_status.selectbox("Status *", MAINTENANCE_STATUSES, key="add_status_" + k,
                                       help="A record saved as Completed is locked (delete-only).")
@@ -409,12 +409,12 @@ def show_add_maintenance_form(username):
             clear_pending_report()
             st.error("Validation error: " + error_msg)
         else:  # keep the report in session state so it survives the confirmation step
-            st.session_state["maint_entry"] = {
-                "equipment_id": pc["id"], "maintenance_date": maint_date.strftime("%Y-%m-%d"),
-                "maintenance_type": maint_type, "reported_problem": reported_problem.strip(),
+            st.session_state["issue_entry"] = {
+                "equipment_id": pc["id"], "maintenance_date": record_date.strftime("%Y-%m-%d"),
+                "maintenance_type": record_type, "reported_problem": reported_problem.strip(),
                 "action_taken": action_taken.strip(), "status": status,
                 "update_pc_status": None if new_pc_status == KEEP_STATUS else new_pc_status}
-    entry = st.session_state.get("maint_entry")
+    entry = st.session_state.get("issue_entry")
     if entry and entry["equipment_id"] != pc["id"]:  # report of another PC: drop it
         clear_pending_report()
     elif entry:
@@ -422,7 +422,7 @@ def show_add_maintenance_form(username):
 
 
 # -- 3. EXPORT: PDF AND EXCEL
-def build_maintenance_summary(records, filter_text, now):
+def build_issue_summary(records, filter_text, now):
     """Build one paragraph that explains the exported records.
 
     Steps:
@@ -447,7 +447,7 @@ def build_maintenance_summary(records, filter_text, now):
 
 
 @cached
-def maintenance_png(by_status, by_type, for_pdf=False):
+def issue_png(by_status, by_type, for_pdf=False):
     """Two bar charts side by side: records per status and per issue type (PNG bytes)."""
     figure = Figure(figsize=(9, 3.8))
     status_axis, type_axis = figure.subplots(1, 2, gridspec_kw={"width_ratios": [1, 1.5]})
@@ -471,12 +471,12 @@ def maintenance_png(by_status, by_type, for_pdf=False):
 
 def record_chart(records, for_pdf=False):
     """Chart PNG for these records, built from their status and type counts."""
-    return maintenance_png(count_by(records, "status", MAINTENANCE_STATUSES),
+    return issue_png(count_by(records, "status", MAINTENANCE_STATUSES),
                            count_by(records, "maintenance_type", MAINTENANCE_TYPES), for_pdf)
 
 
 @cached
-def build_maintenance_pdf(records, admin_name, filter_text, now):
+def build_issue_pdf(records, admin_name, filter_text, now):
     """Create the issue tracking PDF report (landscape Letter) and return its bytes.
 
     Page order: header -> title -> summary -> charts -> table.
@@ -508,7 +508,7 @@ def build_maintenance_pdf(records, admin_name, filter_text, now):
     return pdf_bytes([
         *pdf_top(styles, "Project C.L.A.U.S. - Issue Tracking Report", admin_name, now),
         Spacer(1, 10), Paragraph("Summary", styles["Heading2"]),
-        Paragraph(escape(build_maintenance_summary(records, filter_text, now)),
+        Paragraph(escape(build_issue_summary(records, filter_text, now)),
                   styles["BodyText"]),
         Spacer(1, 8),
         Image(io.BytesIO(record_chart(records, True)), width=7 * inch, height=2.96 * inch),
@@ -518,7 +518,7 @@ def build_maintenance_pdf(records, admin_name, filter_text, now):
 
 
 @cached
-def build_maintenance_excel(records, filter_text):
+def build_issue_excel(records, filter_text):
     """Create the issue tracking Excel file (Summary + Records sheets), return its bytes.
 
     Summary rows: total, one row per status, one row per issue type; the
@@ -532,7 +532,7 @@ def build_maintenance_excel(records, filter_text):
            for k, v in count_by(records, "maintenance_type", MAINTENANCE_TYPES).items()])
     return excel_bytes(
         {"Summary": pd.DataFrame(summary_rows),
-         "Records": maintenance_frame(records, EXPORT_LABELS, short=False)},
+         "Records": issue_frame(records, EXPORT_LABELS, short=False)},
         lambda sheet: sheet.cell(row=len(summary_rows) + 3, column=1,
                                  value="Filters: " + filter_text))
 
@@ -601,7 +601,7 @@ def show_edit_record_form(record, username):
         db.update_maintenance(record["id"], new)
         db.add_audit_log(username, "EDIT_MAINTENANCE", record["room"], record["pc_code"],
                          f"Record #{rid} updated | {changes}")
-        toast_and_rerun("maint_table_version", f"Record #{rid} updated.")
+        toast_and_rerun("issue_table_version", f"Record #{rid} updated.")
     except Exception as error:
         st.error("Error updating record: " + str(error))
 
@@ -624,7 +624,7 @@ def show_delete_record_section(record, username):
             db.delete_maintenance(record["id"])
             db.add_audit_log(username, "DELETE_MAINTENANCE", record["room"], record["pc_code"],
                              f"Deleted maintenance record #{rid} ({record['maintenance_type']})")
-            toast_and_rerun("maint_table_version", f"Record #{rid} deleted.", "🗑️")
+            toast_and_rerun("issue_table_version", f"Record #{rid} deleted.", "🗑️")
         except Exception as error:
             st.error("Error deleting record: " + str(error))
 
@@ -647,7 +647,7 @@ def show_record_details(record):
         show_trail(record_trail(record["pc_code"]).get(record["id"], []))
 
 
-def show_all_maintenance_records(username):
+def show_all_records(username):
     """Display a searchable, filterable table of all records.
 
     Steps:
@@ -664,9 +664,9 @@ def show_all_maintenance_records(username):
         return
 
     event = st.dataframe(
-        status_table(maintenance_frame(records, MAINTENANCE_LABELS)),
+        status_table(issue_frame(records, MAINTENANCE_LABELS)),
         hide_index=True, width="stretch", height=320, selection_mode="single-row",
-        on_select="rerun", key=f"maintenance_main_table_{st.session_state.get('maint_table_version', 0)}_{'|'.join(filters)}")
+        on_select="rerun", key=f"maintenance_main_table_{st.session_state.get('issue_table_version', 0)}_{'|'.join(filters)}")
     selected = event.selection.rows
     if selected and selected[0] < len(records):
         record = records[selected[0]]
@@ -707,8 +707,8 @@ def show_export_tab(user):
     show_status_metrics(counts, len(records), "Records to Export", "🟢 Completed")
     st.image(record_chart(records), width="stretch")
     st.markdown("**Summary**")
-    st.info(build_maintenance_summary(records, filter_text, now))
-    st.dataframe(status_table(maintenance_frame(records, EXPORT_LABELS)),
+    st.info(build_issue_summary(records, filter_text, now))
+    st.dataframe(status_table(issue_frame(records, EXPORT_LABELS)),
                  hide_index=True, width="stretch", height=320)
 
     st.divider()
@@ -716,17 +716,17 @@ def show_export_tab(user):
     stamp, details = f"{now:%Y%m%d_%H%M}", "Filters: " + filter_text
     show_pdf_excel_pair(
         ("⬇️ Download Issue Tracking PDF",
-         lambda: build_maintenance_pdf(records, user["full_name"], filter_text, now),
+         lambda: build_issue_pdf(records, user["full_name"], filter_text, now),
          f"CLAUS_issues_{stamp}.pdf",
          (user["username"], "EXPORT_MAINTENANCE_PDF", details)),
         ("⬇️ Download Issue Tracking Excel",
-         lambda: build_maintenance_excel(records, filter_text),
+         lambda: build_issue_excel(records, filter_text),
          f"CLAUS_issues_{stamp}.xlsx",
          (user["username"], "EXPORT_MAINTENANCE_EXCEL", details)))
 
 
 # -- 6. SECTION: HISTORY PER COMPUTER
-def show_computer_maintenance_history():
+def show_computer_history():
     """Display the complete history of one computer.
 
     Steps:
@@ -760,7 +760,7 @@ def show_computer_maintenance_history():
         return
 
     st.markdown("**Chronological History (Newest First):**")
-    st.dataframe(status_table(maintenance_frame(history, HISTORY_LABELS)),
+    st.dataframe(status_table(issue_frame(history, HISTORY_LABELS)),
                  hide_index=True, width="stretch")
     st.markdown("**Detailed Timeline Cards:**")
     trail = record_trail(pc["pc_code"])
@@ -785,13 +785,13 @@ def show_sections(user):
     A fragment: clicks inside it rerun only this part, and the three sections
     that are not chosen are not run at all (st.tabs would run all four).
     """
-    section = pick_section(SECTIONS, "maint_tab")
+    section = pick_section(SECTIONS, "issue_tab")
     if section == 0:
-        show_all_maintenance_records(user["username"])
+        show_all_records(user["username"])
     elif section == 1:
-        show_add_maintenance_form(user["username"])
+        show_add_record_form(user["username"])
     elif section == 2:
-        show_computer_maintenance_history()
+        show_computer_history()
     else:
         show_export_tab(user)
 

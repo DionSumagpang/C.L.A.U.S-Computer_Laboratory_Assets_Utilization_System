@@ -32,7 +32,7 @@ Demo password for all accounts: `Claus@2026`
 | `modules/authentication.py` | Login / logout | `check_login`, `login_page`, `logout` |
 | `modules/dashboard.py` | Sidebar menu, page switch, audit log page (fragment) | `render`, `render_audit_logs`, `action_label` |
 | `modules/equipment.py` | Room picker + room page: view, search, edit, remove, add PCs | `render`, `render_room`, `filter_rows`, `show_edit_and_remove`, `show_add_form` |
-| `modules/issue_tracking.py` | Issue tracking: records, history & PDF/Excel export | `pick_pc`, `show_facts`, `show_add_maintenance_form`, `show_all_maintenance_records`, `show_edit_record_form`, `show_delete_record_section`, `show_computer_maintenance_history`, `show_export_tab`, `build_maintenance_pdf`, `build_maintenance_excel`, `show_sections`, `render` |
+| `modules/issue_tracking.py` | Issue tracking: records, history & PDF/Excel export | `pick_pc`, `show_facts`, `show_add_record_form`, `show_all_records`, `show_edit_record_form`, `show_delete_record_section`, `show_computer_history`, `show_export_tab`, `build_issue_pdf`, `build_issue_excel`, `show_sections`, `render` |
 | `modules/reports.py` | Charts, summary text, PDF and Excel export (charts/exports are cached) | `pie_png`, `bar_png`, `warm_charts`, `build_summary_paragraph`, `build_pdf`, `build_excel`, `pdf_bytes`, `excel_bytes`, `show_pdf_excel_pair`, `render` (fragment) |
 | `assets/database/database.py` | All SQLite code | `run_query`, `run_one`, `run_command`, `where_sql`, `init_db`, `get_*`, `add_*`, `update_*`, `delete_*` |
 
